@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Romantic Heart Tree</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #000;
+            overflow: hidden;
+            font-family: 'Brush Script MT', cursive, serif;
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+
+        /* Initial Heart Loader */
+        #loader {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #000;
+            z-index: 1000;
+            cursor: pointer;
+            transition: opacity 0.8s ease;
+        }
+
+        #loader.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        #loader-heart {
+            font-size: 120px;
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                transform: scale(1);
+                opacity: 1;
+            }
+            50% {
+                transform: scale(1.2);
+                opacity: 0.8;
+            }
+        }
+
+        /* Main Container */
+        #main-scene {
+            opacity: 0;
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transition: opacity 1s ease;
+        }
+
+        #main-scene.visible {
+            opacity: 1;
+        }
+
+        /* Canvas for falling petals */
+        #petals-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        /* Tree Container - Centered */
+        #tree-container {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            width: 50vmin;
+            height: 60vmin;
+            z-index: 2;
+        }
+
+        /* Text Container - Positioned above tree */
+        #text-container {
+            position: absolute;
+            left: 50%;
+            top: 10%;
+            transform: translateX(-50%);
+            max-width: 90%;
+            text-align: center;
+            z-index: 3;
+            color: #fff;
+            font-size: clamp(18px, 4vw, 28px);
+            line-height: 1.8;
+            text-shadow: 2px 2px 8px rgba(0, 0, 0, 0.8);
+        }
+
+        .text-line {
+            opacity: 0;
+            margin-bottom: 0.3em;
+        }
+
+        .text-line.visible {
+            opacity: 1;
+        }
+
+        /* Responsive adjustments */
+        @media (max-width: 768px) {
+            #tree-container {
+                width: 70vmin;
+                height: 80vmin;
+            }
+
+            #text-container {
+                max-width: 85%;
+                top: 8%;
+            }
+        }
+
+        @media (min-width: 769px) {
+            #tree-container {
+                width: 45vmin;
+                height: 55vmin;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Loader with pulsing heart -->
+    <div id="loader">
+        <div id="loader-heart">❤️</div>
+    </div>
+
+    <!-- Main Scene -->
+    <div id="main-scene">
+        <!-- Canvas for falling petals animation -->
+        <canvas id="petals-canvas"></canvas>
+
+        <!-- Heart Tree (Canvas) -->
+        <div id="tree-container">
+            <canvas id="tree-canvas"></canvas>
+        </div>
+
+        <!-- Typing text container -->
+        <div id="text-container">
+            <div class="text-line" id="line1"></div>
+            <div class="text-line" id="line2"></div>
+            <div class="text-line" id="line3"></div>
+            <div class="text-line" id="line4"></div>
+            <div class="text-line" id="line5"></div>
+            <div class="text-line" id="line6"></div>
+        </div>
+    </div>
+
+    <script>
+        // ============ LOADER INTERACTION ============
+        const loader = document.getElementById('loader');
+        const mainScene = document.getElementById('main-scene');
+
+        loader.addEventListener('click', () => {
+            loader.classList.add('hidden');
+            setTimeout(() => {
+                mainScene.classList.add('visible');
+                startTypingAnimation();
+                startFallingPetals();
+            }, 800);
+        });
+
+        // ============ TREE GENERATION ============
+        const treeCanvas = document.getElementById('tree-canvas');
+        const treeCtx = treeCanvas.getContext('2d');
+        const treeContainer = document.getElementById('tree-container');
+
+        // Set canvas size
+        treeCanvas.width = 800;
+        treeCanvas.height = 1000;
+
+        const petalColors = [
+            '#ff69b4', '#ff1493', '#ff85c1', '#ffb3d9', '#ffc0cb',
+            '#ff99cc', '#ffccdd', '#ffd6e8', '#e6b3ff', '#da70d6',
+            '#ee82ee', '#dda0dd', '#ffccff', '#fff0f5', '#ffe4e1',
+            '#ffa07a', '#ff8c69', '#ffb6c1', '#ffdab9', '#ffe4b5',
+            '#fff8dc', '#ffffe0', '#fffacd', '#f0e68c', '#fafad2'
+        ];
+
+        // Create heart shape path for petals
+        function drawHeart(ctx, x, y, size) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.beginPath();
+            const topCurveHeight = size * 0.3;
+            ctx.moveTo(0, 0);
+            ctx.bezierCurveTo(0, -topCurveHeight, -size/2, -topCurveHeight, -size/2, 0);
+            ctx.bezierCurveTo(-size/2, topCurveHeight*0.5, -size/4, size*0.7, 0, size);
+            ctx.bezierCurveTo(size/4, size*0.7, size/2, topCurveHeight*0.5, size/2, 0);
+            ctx.bezierCurveTo(size/2, -topCurveHeight, 0, -topCurveHeight, 0, 0);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+        }
+
+        // Generate heart-shaped tree with clustered petals
+        function generateHeartTree() {
+            const centerX = treeCanvas.width / 2;
+            const centerY = 350;
+            
+            // Draw trunk first
+            treeCtx.fillStyle = '#d4a5a5';
+            treeCtx.fillRect(centerX - 25, centerY + 200, 50, 250);
+            
+            // Create rounded top of trunk
+            treeCtx.beginPath();
+            treeCtx.arc(centerX, centerY + 200, 25, 0, Math.PI * 2);
+            treeCtx.fill();
+            
+            // Generate petals in heart shape - DENSE coverage
+            const petals = [];
+            
+            // Create heart shape using parametric equations
+            for (let t = 0; t < Math.PI * 2; t += 0.03) {
+                for (let r = 10; r < 280; r += 4) {
+                    // Heart curve parametric equation
+                    const x = centerX + r * 16 * Math.pow(Math.sin(t), 3) / 16;
+                    const y = centerY + r * (13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t)) / 16;
+                    
+                    // Add randomness for natural clustering
+                    const offsetX = (Math.random() - 0.5) * 15;
+                    const offsetY = (Math.random() - 0.5) * 15;
+                    
+                    petals.push({
+                        x: x + offsetX,
+                        y: y + offsetY,
+                        size: 12 + Math.random() * 12,
+                        color: petalColors[Math.floor(Math.random() * petalColors.length)],
+                        rotation: Math.random() * Math.PI * 2
+                    });
+                }
+            }
+            
+            // Add extra random petals for more density
+            for (let i = 0; i < 800; i++) {
+                const t = Math.random() * Math.PI * 2;
+                const r = Math.random() * 270 + 10;
+                
+                const x = centerX + r * 16 * Math.pow(Math.sin(t), 3) / 16;
+                const y = centerY + r * (13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t)) / 16;
+                
+                petals.push({
+                    x: x + (Math.random() - 0.5) * 20,
+                    y: y + (Math.random() - 0.5) * 20,
+                    size: 10 + Math.random() * 14,
+                    color: petalColors[Math.floor(Math.random() * petalColors.length)],
+                    rotation: Math.random() * Math.PI * 2
+                });
+            }
+            
+            // Shuffle and draw petals for natural layering
+            petals.sort(() => Math.random() - 0.5);
+            
+            petals.forEach(petal => {
+                treeCtx.save();
+                treeCtx.translate(petal.x, petal.y);
+                treeCtx.rotate(petal.rotation);
+                treeCtx.fillStyle = petal.color;
+                treeCtx.globalAlpha = 0.85 + Math.random() * 0.15;
+                drawHeart(treeCtx, 0, 0, petal.size);
+                treeCtx.restore();
+            });
+        }
+
+        generateHeartTree();
+
+        // ============ FALLING PETALS ANIMATION ============
+        const canvas = document.getElementById('petals-canvas');
+        const ctx = canvas.getContext('2d');
+        
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        const fallingPetals = [];
+        const maxPetals = 40;
+
+        class FallingPetal {
+            constructor() {
+                this.x = Math.random() * canvas.width;
+                this.y = -30;
+                this.size = 8 + Math.random() * 12;
+                this.speed = 0.8 + Math.random() * 1.5;
+                this.swing = Math.random() * 2 - 1;
+                this.swingSpeed = 0.02 + Math.random() * 0.02;
+                this.swingOffset = Math.random() * Math.PI * 2;
+                this.color = petalColors[Math.floor(Math.random() * petalColors.length)];
+                this.rotation = Math.random() * Math.PI * 2;
+                this.rotationSpeed = (Math.random() - 0.5) * 0.08;
+                this.opacity = 0.7 + Math.random() * 0.3;
+            }
+
+            update() {
+                this.y += this.speed;
+                this.x += Math.sin(this.y * this.swingSpeed + this.swingOffset) * this.swing;
+                this.rotation += this.rotationSpeed;
+                
+                if (this.y > canvas.height + 30) {
+                    this.y = -30;
+                    this.x = Math.random() * canvas.width;
+                }
+            }
+
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.rotation);
+                ctx.globalAlpha = this.opacity;
+                ctx.fillStyle = this.color;
+                
+                // Draw heart shape
+                const s = this.size;
+                ctx.beginPath();
+                const topCurveHeight = s * 0.3;
+                ctx.moveTo(0, 0);
+                ctx.bezierCurveTo(0, -topCurveHeight, -s/2, -topCurveHeight, -s/2, 0);
+                ctx.bezierCurveTo(-s/2, topCurveHeight*0.5, -s/4, s*0.7, 0, s);
+                ctx.bezierCurveTo(s/4, s*0.7, s/2, topCurveHeight*0.5, s/2, 0);
+                ctx.bezierCurveTo(s/2, -topCurveHeight, 0, -topCurveHeight, 0, 0);
+                ctx.closePath();
+                ctx.fill();
+                
+                ctx.restore();
+            }
+        }
+
+        function startFallingPetals() {
+            // Initialize petals at random positions
+            for (let i = 0; i < maxPetals; i++) {
+                const petal = new FallingPetal();
+                petal.y = Math.random() * canvas.height - canvas.height;
+                fallingPetals.push(petal);
+            }
+
+            // Animation loop
+            function animate() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                
+                fallingPetals.forEach(petal => {
+                    petal.update();
+                    petal.draw();
+                });
+                
+                requestAnimationFrame(animate);
+            }
+            
+            animate();
+        }
+
+        // Handle window resize
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        });
+
+        // ============ TYPING ANIMATION ============
+        const messages = [
+            "Some people don't know",
+            "how special they are…",
+            "not because they try,",
+            "but because they exist 🌸",
+            "And if hearts could talk,",
+            "they'd choose you."
+        ];
+
+        async function typeText(element, text, speed = 50) {
+            element.classList.add('visible');
+            for (let i = 0; i < text.length; i++) {
+                element.textContent += text[i];
+                await new Promise(resolve => setTimeout(resolve, speed));
+            }
+        }
+
+        async function startTypingAnimation() {
+            for (let i = 0; i < messages.length; i++) {
+                const lineElement = document.getElementById(`line${i + 1}`);
+                await typeText(lineElement, messages[i]);
+                await new Promise(resolve => setTimeout(resolve, 300));
+            }
+        }
+    </script>
+</body>
+</html>
